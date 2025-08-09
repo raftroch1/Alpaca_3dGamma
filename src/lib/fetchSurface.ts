@@ -311,8 +311,13 @@ export async function generateGammaSurface(
 
 /**
  * Main function to fetch complete gamma surface for a symbol
+ * Returns the complete data structure needed by the trading dashboard
  */
-export async function fetchGammaSurface(symbol: string): Promise<GammaSurface> {
+export async function fetchGammaSurface(symbol: string): Promise<{
+  options: OptionQuote[];
+  gammaSurface: GammaSurface;
+  spotPrice: number;
+}> {
   try {
     console.log(`Starting gamma surface fetch for ${symbol}`);
     
@@ -320,7 +325,13 @@ export async function fetchGammaSurface(symbol: string): Promise<GammaSurface> {
     const gammaSurface = await generateGammaSurface(optionChain);
     
     console.log(`Successfully generated gamma surface for ${symbol}`);
-    return gammaSurface;
+    
+    // Return the complete structure expected by the dashboard
+    return {
+      options: optionChain.options, // The filtered 0-DTE options
+      gammaSurface,
+      spotPrice: optionChain.underlying.price
+    };
 
   } catch (error) {
     console.error(`Failed to fetch gamma surface for ${symbol}:`, error);
