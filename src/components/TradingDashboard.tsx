@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { OptionQuote, GammaSurface } from '../types';
 import { calculateGammaExposure, generateTradingSignals, GammaExposureData, TradingSignal } from '../lib/gammaAnalytics';
 import GammaExposureChart from './GammaExposureChart';
-import Enhanced3DSurface from './Enhanced3DSurface';
+import Professional3DGammaSurface from './Professional3DGammaSurface';
 import GammaTimeSeriesChart from './GammaTimeSeriesChart';
 
 interface TradingDashboardProps {
@@ -236,14 +236,10 @@ export default function TradingDashboard({
 
         {activeTab === '3d' && (
           <div className="space-y-6">
-            <Enhanced3DSurface
-              gammaSurface={gammaSurface}
-              gammaData={gammaData}
+            <Professional3DGammaSurface
+              points={gammaSurface.points}
               spotPrice={spotPrice}
               symbol={symbol}
-              showGrid={true}
-              showLabels={true}
-              colorScheme="professional"
             />
             
             {/* 3D Controls and Info */}

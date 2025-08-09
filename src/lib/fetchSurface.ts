@@ -1,4 +1,3 @@
-
 /**
  * High-level service for fetching and processing gamma surface data
  */
@@ -12,6 +11,19 @@ import {
   GammaSurfacePoint
 } from '@/types';
 import { config } from '@/config';
+
+// Utility function to group array by key
+function groupBy<T>(array: T[], key: keyof T): Record<string, T[]> {
+  return array.reduce((groups, item) => {
+    const groupKey = String(item[key]);
+    if (!groups[groupKey]) {
+      groups[groupKey] = [];
+    }
+    groups[groupKey].push(item);
+    return groups;
+  }, {} as Record<string, T[]>);
+}
+
 import { 
   MIN_VOLUME_THRESHOLD, 
   MIN_OPEN_INTEREST_THRESHOLD, 
@@ -165,7 +177,47 @@ export async function fetchOptionsChain(symbol: string): Promise<OptionChain> {
       .map(transformAlpacaOption)
       .filter((option): option is OptionQuote => option !== null);
 
-    const filteredOptions = filterOptions(rawOptions);
+    const validOptions = rawOptions.filter(option => {
+      const dte = calculateDaysToExpiry(option.expiration);
+      return dte <= 30;
+    });
+
+    // Group by DTE and select multiple DTEs for proper 3D surface
+    const dteGroups: Record<number, OptionQuote[]> = {};
+    validOptions.forEach(option => {
+      const dte = calculateDaysToExpiry(option.expiration);
+      if (!dteGroups[dte]) {
+        dteGroups[dte] = [];
+      }
+      dteGroups[dte].push(option);
+    });
+    const availableDtes = Object.keys(dteGroups).map(Number).sort((a, b) => a - b);
+    
+    console.log(`📅 Available DTEs: ${availableDtes.join(', ')}`);
+    
+    // Select multiple DTEs for rich 3D surface (0-30 days)
+    const targetDtes = availableDtes.filter(dte => dte <= 30).slice(0, 6); // Max 6 DTEs
+    const filteredOptions: OptionQuote[] = [];
+    
+    for (const dte of targetDtes) {
+      const dteOptions = dteGroups[dte] || [];
+      filteredOptions.push(...dteOptions);
+    }
+    
+    console.log(`🎯 Selected DTEs: ${targetDtes.join(', ')} with ${filteredOptions.length} total contracts`);
+    
+    if (filteredOptions.length === 0) {
+      console.warn('⚠️  No options found for target DTEs');
+      return { 
+        underlying: {
+          symbol,
+          price: spotPrice,
+          timestamp: new Date().toISOString(),
+        },
+        options: [],
+        timestamp: new Date().toISOString(),
+      };
+    }
 
     console.log(`Fetched ${rawOptions.length} options, ${filteredOptions.length} after filtering`);
 
